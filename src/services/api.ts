@@ -124,11 +124,15 @@ export async function updatePatientData(
   updates: Partial<Omit<Patient, 'patient_id'>>,
 ): Promise<ApiResult<null>> {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('bookings_register')
       .update(updates)
       .eq('patient_id', patientId)
+      .select('patient_id')
     if (error) throw error
+    if (!data || data.length === 0) {
+      throw new Error('ไม่พบข้อมูลผู้ป่วยสำหรับอัปเดต')
+    }
     return { data: null, error: null }
   } catch (e) {
     return { data: null, error: e as Error }
@@ -138,6 +142,8 @@ export async function updatePatientData(
 /**
  * อัปเดตข้อมูลผู้ป่วยในรายการจองทั้งหมด (รวมถึงรายการที่จองไว้ก่อนหน้า)
  * เพื่อให้ข้อมูลล่าสุด เช่น เบอร์โทรศัพท์ ถูกแสดงตรงกันทุกที่
+ * (ต้องมี RLS UPDATE policy บนตาราง bookings — ดู migration
+ * 20261217000000_sync_patient_info_updates.sql)
  */
 export async function updateBookingPatientData(
   patientId: string,
@@ -152,6 +158,7 @@ export async function updateBookingPatientData(
         patient_phone: updates.phone_number,
       })
       .eq('patient_id', patientId.trim())
+      .select('booking_id')
     if (error) throw error
     return { data: null, error: null }
   } catch (e) {
